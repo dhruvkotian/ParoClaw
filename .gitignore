@@ -1,0 +1,20 @@
+# Local secrets and private configuration
+config.h
+secrets.h
+*.local.h
+.env
+
+# Arduino / PlatformIO build output
+build/
+.pio/
+.arduino/
+*.elf
+*.bin
+*.map
+*.hex
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

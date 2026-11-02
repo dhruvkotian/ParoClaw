@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use Paroclaw in a project, publication, or demonstration, please cite the project and retain its copyright and license notices."
+title: "Paroclaw: ESP32-S3 Local AI Agent"
+authors:
+  - family-names: "Kotian"
+    given-names: "Dhruv"
+version: "0.2.1"
+date-released: "2026-11-02"
+repository-code: "https://github.com/dhruvkotian/Paroclaw"
+license: "GPL-3.0-only"
