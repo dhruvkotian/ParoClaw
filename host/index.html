@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParoClaw</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background:#10151b; color:#e8edf2; }
+    * { box-sizing:border-box; }
+    body { margin:0 auto; max-width:980px; padding:24px 16px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:1px solid #2a3540; padding-bottom:16px; }
+    h1 { margin:0; font-size:1.4rem; } .sub { color:#aab6c2; font-size:.9rem; }
+    #connection { color:#aab6c2; font-size:.85rem; text-align:right; }
+    #login { display:flex; gap:8px; margin:20px 0; }
+    input, textarea, button { font:inherit; color:inherit; border:1px solid #344452; border-radius:8px; background:#171f27; padding:10px 12px; }
+    input { flex:1; } button { cursor:pointer; background:#1d3545; } button:hover { background:#284a60; }
+    #chat { min-height:55vh; max-height:65vh; overflow:auto; padding:12px 0; }
+    section.panel { border:1px solid #344452; background:#151d25; border-radius:10px; padding:14px; margin:14px 0; }
+    #approvals { border-color:#6d5930; background:#211d15; }
+    h2 { font-size:1.05rem; margin:0 0 10px; }
+    .row { display:flex; gap:8px; align-items:center; margin:8px 0; flex-wrap:wrap; }
+    .row input { min-width:180px; } select { font:inherit; color:inherit; border:1px solid #344452; border-radius:8px; background:#171f27; padding:10px 12px; }
+    .result-card { border-top:1px solid #344452; padding:10px 0; }
+    .result-card button { margin:6px 6px 0 0; }
+    pre { overflow:auto; max-height:320px; background:#10151b; padding:10px; }
+    .approval { border-top:1px solid #50462e; padding:10px 0; overflow-wrap:anywhere; }
+    .approval button { margin:6px 6px 0 0; } .danger { background:#512b2b; }
+    .ota-progress { width:100%; height:16px; margin:10px 0 2px; accent-color:#59c78b; }
+    .bubble { white-space:pre-wrap; overflow-wrap:anywhere; border-radius:10px; padding:12px 14px; margin:10px 0; max-width:88%; }
+    .user { background:#19384b; margin-left:auto; } .assistant { background:#1a222b; border:1px solid #2c3844; }
+    .tool { font: .85rem/1.45 ui-monospace, monospace; color:#b6c6d4; background:#171b20; border-left:3px solid #5b9a78; padding:8px 12px; margin:8px 0; white-space:pre-wrap; }
+    form { display:flex; gap:8px; } textarea { flex:1; min-height:54px; max-height:180px; resize:vertical; }
+    #send { min-width:88px; } .small { font-size:.8rem; color:#98a7b4; margin-top:10px; }
+    @media(max-width:600px) { header { align-items:flex-start; flex-direction:column; } #connection { text-align:left; } form { flex-direction:column; } .bubble { max-width:100%; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>ParoClaw</h1><div class="sub">LAN agent console · Ollama tool loop</div></div>
+    <div id="connection">Not connected</div>
+  </header>
+  <div id="login">
+    <input id="password" type="password" autocomplete="current-password" placeholder="ParoClaw LAN password">
+    <button id="connect">Connect</button>
+    <button id="status">Check status</button>
+  </div>
+  <section class="panel" id="dev-panel">
+    <h2>Firmware target and build</h2>
+    <div class="small">Select the connected target separately from the profile you compile. Changing this setting does not detect or flash hardware.</div>
+    <form id="target-form" class="row">
+      <input id="target-host" placeholder="Device LAN IP, e.g. 192.168.0.137" required>
+      <select id="target-profile"><option value="4mb">4 MB SuperMini</option><option value="n16r8">N16/R8 DevKit</option></select>
+      <button type="submit">Save OTA target</button>
+    </form>
+    <div id="target-state" class="small">Target configuration not loaded. Connect first.</div>
+    <form id="build-form" class="row">
+      <select id="build-profile"><option value="4mb">Compile: 4 MB SuperMini</option><option value="n16r8">Compile: N16/R8 DevKit (16 MB / 8 MB)</option></select>
+      <button id="build-button" type="submit">Compile firmware</button>
+    </form>
+    <div id="build-result" class="small"></div>
+  </section>
+  <section class="panel" id="registry-panel">
+    <h2>Arduino Library Registry</h2>
+    <form id="registry-form" class="row">
+      <input id="registry-query" placeholder="Search libraries, e.g. Adafruit SH110X" required maxlength="80">
+      <button id="registry-search-button" type="submit">Search Registry</button>
+    </form>
+    <div id="registry-results" class="small">Search results come only from the Arduino Library Registry. Choose a version and request installation; nothing installs until you approve it below.</div>
+  </section>
+  <section class="panel" id="approvals">
+    <div class="row"><h2 style="margin:0; flex:1">Approvals and confirmations</h2><button id="refresh-approvals" type="button">Refresh</button></div>
+    <div class="small">Installing a library, applying a firmware edit, or uploading OTA requires approval here. OTA approval uploads to the configured target.</div>
+    <div id="approval-list">Connect to load pending approvals.</div>
+  </section>
+  <main id="chat" aria-live="polite"></main>
+  <form id="form">
+    <textarea id="message" placeholder="Ask ParoClaw to inspect a sensor or operate a supported tool…" required></textarea>
+    <button id="send" type="submit">Send</button>
+  </form>
+  <div class="small">Ask ParoClaw to inspect or operate supported hardware. Keep this plain-HTTP app on your trusted LAN; do not port-forward it.</div>
+  <script>
+    const passwordInput = document.querySelector('#password');
+    const chat = document.querySelector('#chat');
+    const connection = document.querySelector('#connection');
+    const messageInput = document.querySelector('#message');
+    function makeSessionId() {
+      if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+        return globalThis.crypto.randomUUID();
+      }
+      // randomUUID() is restricted to secure contexts in some browsers; this
+      // identifier is only a conversation key, not an authentication secret.
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = Math.floor(Math.random() * 16);
+        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+      });
+    }
+    let password = sessionStorage.getItem('paro-password') || '';
+    let sessionId = sessionStorage.getItem('paro-session') || makeSessionId();
+    passwordInput.value = password;
+    sessionStorage.setItem('paro-session', sessionId);
+
+    function bubble(text, kind) {
+      const el = document.createElement('div'); el.className = 'bubble ' + kind; el.textContent = text;
+      chat.appendChild(el); chat.scrollTop = chat.scrollHeight; return el;
+    }
+    function eventBlock(event) {
+      const el = document.createElement('div'); el.className = 'tool';
+      el.textContent = `${event.tool}: ${event.result || event.error || ''}`;
+      chat.appendChild(el); chat.scrollTop = chat.scrollHeight;
+    }
+    async function api(path, body) {
+      const response = await fetch(path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'Authorization': 'Bearer ' + password, ...(body ? {'Content-Type':'application/json'} : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || data.result || `HTTP ${response.status}`);
+      return data;
+    }
+    document.querySelector('#connect').onclick = async () => {
+      password = passwordInput.value; sessionStorage.setItem('paro-password', password);
+      try { await showStatus(); } catch (e) { connection.textContent = e.message; }
+    };
+    async function showStatus() {
+      const s = await api('/api/health');
+      const d = s.device || {};
+      connection.textContent = `${s.provider === 'ollama' ? 'Ollama' : 'Remote LLM'} ${s.llm_online ?? s.ollama_online ? 'online' : 'offline'} · ${s.model} · ESP32 ${d.ok ? 'online' : 'offline'} (${d.ip || '?'})`;
+      await refreshApprovals();
+      return s;
+    }
+    async function refreshApprovals() {
+      try {
+        const data = await api('/api/approvals');
+        const list = document.querySelector('#approval-list'); list.replaceChildren();
+        const target = data.target || {};
+        document.querySelector('#target-host').value = target.host || '';
+        document.querySelector('#target-profile').value = target.profile || '4mb';
+        document.querySelector('#target-state').textContent = `OTA target: ${target.host || '?'} · ${target.profile || '?'} · build tools ${data.build?.enabled ? 'ready' : 'not ready'}`;
+        if (!data.pending.length) {
+          const empty = document.createElement('div'); empty.className = 'small';
+          empty.textContent = 'No pending approvals. Library and firmware requests will appear here after you request them.';
+          list.appendChild(empty);
+        }
+        for (const item of data.pending) {
+          const row = document.createElement('div'); row.className = 'approval';
+          const summary = document.createElement('div');
+          summary.textContent = `${item.kind.replaceAll('_', ' ')} · ${item.id} · ${JSON.stringify(item.details)}`;
+          row.appendChild(summary);
+          let progressBar = null, progressText = null;
+          if (item.kind === 'ota_deploy') {
+            progressBar = document.createElement('progress'); progressBar.className = 'ota-progress';
+            progressBar.max = 100; progressBar.value = 0; progressBar.hidden = true; row.appendChild(progressBar);
+            progressText = document.createElement('div'); progressText.className = 'small'; progressText.hidden = true; row.appendChild(progressText);
+          }
+          if (item.patch) { const pre = document.createElement('pre'); pre.textContent = item.patch; row.appendChild(pre); }
+          for (const action of ['approve', 'reject']) {
+            const button = document.createElement('button'); button.textContent = action === 'approve' ? 'Approve' : 'Reject';
+            if (action === 'reject') button.className = 'danger';
+            button.onclick = async () => {
+              const operation = item.kind === 'ota_deploy' ? 'upload firmware to the configured device' :
+                item.kind === 'library_install' ? `install ${item.details.name}@${item.details.version}` :
+                `apply the proposed firmware edit to ${item.details.filename}`;
+              const question = action === 'approve' ? `Approve and ${operation}?` : `Reject this ${item.kind.replaceAll('_', ' ')} request?`;
+              if (!window.confirm(question)) return;
+              button.disabled = true;
+              let otaStarted = false;
+              try {
+                const result = await api(`/api/approvals/${item.id}/${action}`, {});
+                if (action === 'approve' && item.kind === 'ota_deploy' && result.job_id) {
+                  otaStarted = true;
+                  for (const b of row.querySelectorAll('button')) b.disabled = true;
+                  progressBar.hidden = false; progressText.hidden = false;
+                  progressText.textContent = 'OTA queued…';
+                  let finished = false;
+                  while (!finished) {
+                    await new Promise(resolve => setTimeout(resolve, 900));
+                    const job = await api(`/api/approvals/${item.id}/progress`);
+                    progressBar.value = job.percent || 0;
+                    progressText.textContent = `${job.percent || 0}% · ${job.message || job.stage || job.status}`;
+                    if (job.status === 'complete' || job.status === 'failed') {
+                      finished = true;
+                      bubble(job.result || job.message, 'assistant');
+                      await refreshApprovals();
+                    }
+                  }
+                } else { bubble(result.result, 'assistant'); await refreshApprovals(); }
+              }
+              catch (err) {
+                bubble(`Approval action failed: ${err.message}`, 'assistant');
+                if (otaStarted) {
+                  if (progressBar) progressBar.hidden = false;
+                  if (progressText) { progressText.hidden = false; progressText.textContent = 'Connection lost; do not approve again. Refresh the page to reconnect to the same OTA job.'; }
+                } else button.disabled = false;
+              }
+            };
+            row.appendChild(button);
+          }
+          list.appendChild(row);
+        }
+      } catch (_) { /* Password may not have been entered yet. */ }
+    }
+    document.querySelector('#refresh-approvals').onclick = refreshApprovals;
+    document.querySelector('#target-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const host = document.querySelector('#target-host').value.trim();
+      const profile = document.querySelector('#target-profile').value;
+      if (!window.confirm(`Set OTA target to ${host} using the ${profile} profile? This only saves configuration; it does not flash.`)) return;
+      try { const result = await api('/api/target', {host, profile}); bubble(result.result, 'assistant'); await refreshApprovals(); }
+      catch (err) { bubble(`Could not save target: ${err.message}`, 'assistant'); }
+    };
+    document.querySelector('#build-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const profile = document.querySelector('#build-profile').value;
+      const button = document.querySelector('#build-button'); button.disabled = true;
+      const output = document.querySelector('#build-result'); output.textContent = `Compiling ${profile}; this may take several minutes…`;
+      try {
+        const result = await api('/api/build', {profile, confirm_compile:true});
+        output.textContent = result.result || result.error || 'Build finished.';
+        await refreshApprovals();
+      } catch (err) { output.textContent = `Build request failed: ${err.message}`; }
+      finally { button.disabled = false; }
+    };
+    document.querySelector('#registry-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const query = document.querySelector('#registry-query').value.trim();
+      const resultArea = document.querySelector('#registry-results'); resultArea.textContent = 'Searching Arduino Library Registry…';
+      try {
+        const data = await api('/api/registry/search', {query}); resultArea.replaceChildren();
+        if (!data.results.length) { resultArea.textContent = 'No Registry matches.'; return; }
+        for (const lib of data.results) {
+          const card = document.createElement('div'); card.className = 'result-card';
+          const title = document.createElement('div'); title.textContent = `${lib.name} · latest ${lib.version} · ${lib.author}`; card.appendChild(title);
+          const detail = document.createElement('div'); detail.className = 'small';
+          detail.textContent = `${lib.sentence || ''}${lib.dependencies?.length ? ' Dependencies: ' + lib.dependencies.join(', ') : ''}`; card.appendChild(detail);
+          const row = document.createElement('div'); row.className = 'row';
+          const versions = document.createElement('select');
+          const available = [...new Set([lib.version, ...(lib.available_versions || [])])];
+          for (const version of available) { const option = document.createElement('option'); option.value = version; option.textContent = version; versions.appendChild(option); }
+          const request = document.createElement('button'); request.type = 'button'; request.textContent = 'Request install';
+          request.onclick = async () => {
+            if (!window.confirm(`Create a pending request for ${lib.name}@${versions.value}? It will not install until approved.`)) return;
+            request.disabled = true;
+            try { const proposed = await api('/api/registry/propose', {name:lib.name, version:versions.value}); bubble(proposed.result, 'assistant'); await refreshApprovals(); }
+            catch (err) { bubble(`Install request failed: ${err.message}`, 'assistant'); request.disabled = false; }
+          };
+          row.append(versions, request); card.appendChild(row); resultArea.appendChild(card);
+        }
+      } catch (err) { resultArea.textContent = `Registry search failed: ${err.message}`; }
+    };
+    document.querySelector('#status').onclick = async () => {
+      try { await showStatus(); } catch (e) { connection.textContent = e.message; }
+    };
+    document.querySelector('#form').onsubmit = async (e) => {
+      e.preventDefault();
+      const text = messageInput.value.trim(); if (!text) return;
+      if (!password) { connection.textContent = 'Enter the ParoClaw LAN password first.'; return; }
+      bubble(text, 'user'); messageInput.value = ''; messageInput.disabled = true;
+      document.querySelector('#send').disabled = true;
+      const pending = bubble('Thinking…', 'assistant');
+      try {
+        const result = await api('/api/chat', {message:text, session_id:sessionId});
+        pending.remove();
+        for (const event of result.events || []) eventBlock(event);
+        bubble(result.reply, 'assistant');
+        await refreshApprovals();
+      } catch (err) { pending.textContent = `Request failed: ${err.message}`; }
+      finally { messageInput.disabled = false; document.querySelector('#send').disabled = false; messageInput.focus(); }
+    };
+    messageInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.querySelector('#form').requestSubmit(); }
+    });
+  </script>
+</body>
+</html>

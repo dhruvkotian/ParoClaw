@@ -1,0 +1,21 @@
+name = "paroclaw-llm-gateway"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# Public, non-secret configuration. Secrets are set with `wrangler secret put`.
+[vars]
+UPSTREAM_BASE = "https://openrouter.ai/api/v1"
+ALLOWED_MODELS = "google/gemini-2.5-flash"
+ALLOWED_ORIGIN = ""
+MAX_BODY_BYTES = "65536"
+
+# Optional per-token rate limiting (30 requests / minute). Remove this binding
+# and the migration if you do not want a Durable Object; the Worker then reports
+# `x-paroclaw-rate-limit: disabled`.
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiter"]

@@ -1,10 +1,22 @@
 cff-version: 1.2.0
-message: "If you use Paroclaw in a project, publication, or demonstration, please cite the project and retain its copyright and license notices."
-title: "Paroclaw: ESP32-S3 Local AI Agent"
+message: "If you use ParoClaw in a project, publication, or demonstration, please cite the release DOI and retain its copyright and license notices."
+title: "ParoClaw: local-first embodied AI agent for ESP32-S3"
+abstract: "ParoClaw is a local-first AI agent system for ESP32-S3 boards. It combines an Arduino library of bounded firmware-side hardware tools with a LAN host app that runs a local Ollama or OpenAI-compatible tool loop, a SQLite self-model and world state, experience memory, device discovery, camera perception, and approval-gated firmware and OTA workflows."
 authors:
   - family-names: "Kotian"
     given-names: "Dhruv"
-version: "0.2.1"
-date-released: "2026-11-02"
-repository-code: "https://github.com/dhruvkotian/Paroclaw"
+type: software
+version: "0.3.0"
+date-released: "2026-11-22"
+repository-code: "https://github.com/dhruvkotian/ParoClaw"
+url: "https://github.com/dhruvkotian/ParoClaw"
 license: "GPL-3.0-only"
+keywords:
+  - ESP32-S3
+  - local-first AI
+  - embodied agent
+  - Ollama
+  - LLM tool calling
+  - Arduino
+  - LoRa
+  - SX127x

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 - 2026-11-22
+
+- Added the LAN host app in `host/`: browser UI, Ollama/OpenAI-compatible tool-calling loop, SQLite chat sessions, and authenticated device API client. Standard library only; no pip packages.
+- Added a persistent self-model and world state in SQLite: identity, purpose, body entities, capabilities, goals, open uncertainty, timestamped observations with provenance and freshness, and an append-only event log. Exposed through the `world_state` tool and `GET /api/world`.
+- Added experience memory and self-correction: every tool outcome is recorded, failed turns distil short lessons, recurring failures and a working example are fed back into later prompts, and `recall_experience` exposes the history.
+- Added device discovery: `i2c_scan` stores confirmed, candidate, and unknown profiles; `identify_device` confirms an identity only when a documented ID register matches; `device_inventory`, read-only `i2c_read_register`, and bounded `i2c_dump` support inspection.
+- Added read-only `lora_probe` for SX127x/Ra-02 modules. It reads version, modem, mode, and frequency over SPI and never transmits.
+- Added Eye support: `camera_snapshot` captures one authenticated JPEG from the ESP32-S3-CAM for direct model inspection, and `camera_detect` reads YOLO labels from the Vision Lab dashboard. Capture-on-request only; no recording or streaming.
+- Added approval-gated registry, firmware-edit, build, and OTA workflows. Builds never flash; OTA requires a separate human approval and reports upload, reboot, and health-check progress.
+- Added the optional Cloudflare Worker gateway for OpenAI-compatible remote inference.
+- Added `docs/ARCHITECTURE.md` covering topology, file map, turn loop, self-model, tool catalog, hardware discovery, safety model, and positioning.
+- Added offline host tests for discovery, reflection, world state, camera freshness, and camera turns.
+- Documented current boundaries: one OTA target per host instance, no automatic board-profile detection, USB first-flash for blank boards, and LAN-only camera frames by default.
+
 ## 0.2.1 - 2026-11-02
 
 - Added Arduino Library Manager-compatible layout and public `paroclaw.h` API.

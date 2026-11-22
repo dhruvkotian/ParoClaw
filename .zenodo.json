@@ -1,0 +1,30 @@
+{
+  "title": "ParoClaw: local-first embodied AI agent for ESP32-S3",
+  "description": "ParoClaw is a local-first AI agent system for ESP32-S3 boards. It combines an Arduino library of bounded firmware-side hardware tools with a LAN host app that runs a local Ollama or OpenAI-compatible tool loop, a SQLite self-model and world state, experience memory, device discovery, camera perception, and approval-gated firmware and OTA workflows. The ESP32 executes hardware tools; the model cannot execute arbitrary code, upload firmware, or change network credentials through the exposed tools.",
+  "creators": [
+    {
+      "name": "Kotian, Dhruv"
+    }
+  ],
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "ESP32-S3",
+    "local-first AI",
+    "embodied agent",
+    "Ollama",
+    "LLM tool calling",
+    "Arduino",
+    "LoRa",
+    "SX127x",
+    "home automation"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/dhruvkotian/ParoClaw",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

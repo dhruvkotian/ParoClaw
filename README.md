@@ -1,18 +1,30 @@
 # ParoClaw
 
-**ParoClaw** is an ESP32-S3 local AI agent library. It connects an ESP32-S3 to an Ollama chat endpoint on the local network and exposes a bounded set of firmware-side hardware tools to the model.
+**ParoClaw** is a local-first AI agent system for ESP32-S3 boards. It combines firmware-side hardware tools with a LAN browser app that talks to a local Ollama model and the authenticated device API. The Arduino library and the standalone host-managed firmware are related project components; see the matching workflow docs before building or flashing.
 
-> **Development release:** 0.2.1. Tested by the project maintainer on an ESP32-S3 with Arduino-ESP32 core 3.x and Ollama/Gemma 4. This repository package has not yet been compiled by Arduino CLI in the preparation environment. Please compile against your exact board before deploying it to hardware.
+In the embodied setup the DevKit is the **body** (actuators, GPIO, radio), the ESP32-S3-CAM running Vision Lab firmware is the **eye**, and the LAN host is the **nervous system** (LLM, world model, detector, approvals).
+
+> **Development release:** 0.3.0. Tested by the project maintainer on an ESP32-S3 with Arduino-ESP32 core 3.x and Ollama/Gemma 4. The Arduino library example compiles with Arduino CLI for `esp32:esp32:esp32s3` (core 3.3.12); still compile and test against your exact board and partition scheme before deploying to hardware.
 
 ## What it does
 
-- Natural-language interaction with an Ollama-hosted model.
-- Tool calling for onboard GPIO48 NeoPixel control, allowlisted GPIO operations, ADC1 reads, PWM, and board status.
-- A bounded RGB off/wait/set sequence (0–5000 ms).
-- Persistent JSONL event history in LittleFS, with a bounded active log and one rotated archive.
-- Keyword-ranked persistent-memory retrieval.
-- Firmware-side guard for direct live hardware requests that receive no hardware tool call.
-- Deterministic final-response fallback when the model returns empty content after a hardware tool has already run. It reports the saved tool result and does **not** repeat the hardware action.
+### System feature summary
+
+- **Local AI chat:** browser UI, Ollama tool-calling loop, and SQLite-backed chat sessions on the LAN host.
+- **ESP32 device controls:** authenticated status and bounded tools for the onboard RGB, allowlisted GPIO/ADC/PWM, I²C discovery, and a read-only Ra-02/SX127x LoRa probe. The current body has **no I²C sensors or display attached**; sensor/display tools report missing hardware rather than inventing readings.
+- **I²C identity catalog:** scans addresses but reports a device only when a documented ID register matches; address-only parts are candidates, not identities. Each match includes a suggested Arduino library, which the model can then pin and propose for approval.
+- **Read-only LoRa probe:** `lora_probe` (and the `/lora` serial command) reads an SX127x/Ra-02 module's version, modem, mode and frequency over SPI. It never transmits. A Ra-02 is SPI, not I²C, so `i2c_scan` will not detect it.
+- **Experience memory:** the host records every tool outcome, distils short lessons after failed turns, and feeds recurring failures plus a working example back into later prompts. `recall_experience` lets the agent inspect its own history. This is the learn-from-mistakes loop, not a health feature.
+- **Self-model and world state:** a persistent SQLite representation of identity, purpose, body entities and status, capabilities, goals, open uncertainty, and an append-only event log. Every observation carries its source, timestamp, confidence, direct-vs-inferred provenance, and TTL-based freshness. The agent can read it with `world_state` and expose it at `GET /api/world`.
+- **Eye (Vision Lab):** `camera_snapshot` captures one authenticated 320×240 JPEG from the ESP32-S3-CAM and attaches it to the model for direct inspection; `camera_detect` reads YOLO labels when the Vision Lab dashboard is running. Capture-on-request only, no recording or streaming.
+- **Local or remote inference:** the same tool loop runs against local Ollama or any OpenAI-compatible endpoint, optionally through the included Cloudflare Worker gateway.
+- **Persistent device memory:** LittleFS event logs with recent-entry and keyword-search tools.
+- **Firmware workflow:** fixed build profiles for the 4 MB ESP32-S3 SuperMini and 16 MB flash / 8 MB PSRAM N16/R8 DevKit.
+- **Approval-gated development:** Arduino Registry installs, single-file firmware edit proposals, and OTA deployments require explicit review/approval. Compiling alone never flashes.
+- **OTA visibility:** approval UI reports upload progress and reboot/health-check stages; the host checks authenticated device status after upload.
+- **Local USB workflow:** [`../firmware-flash/`](../firmware-flash/README.md) has separate profile sketches, private config copies, build checks, and confirmation-gated USB flash commands.
+
+Firmware-side behavior also includes a guard for direct live hardware requests that receive no hardware tool call and a final-response fallback that reports a completed tool result without repeating the hardware action.
 
 The ESP32 executes the tools. The model does not execute arbitrary C++ and cannot upload firmware or change network credentials through the exposed tools.
 
@@ -23,6 +35,8 @@ Current release target:
 - ESP32-S3 development board.
 - Arduino-ESP32 core 3.x (LEDC API used by this firmware).
 - Board with an onboard WS2812/NeoPixel connected to GPIO48, as used during development. Change and verify the RGB pin for other boards before use.
+- A Ra-02 / SX1278 LoRa module on SPI for the read-only `lora_probe`. It is 3.3 V only and needs an antenna before any transmit-capable code.
+- No I²C sensors and no display are attached in the current build. The I²C bus is still exposed for discovery, but TMP117/MAX30102/OLED tools report missing hardware.
 - A LittleFS-capable partition scheme. The firmware mounts LittleFS with `LittleFS.begin(false)` and never automatically formats the partition.
 - A computer/server running Ollama, reachable from the ESP32 over the same LAN.
 
@@ -113,11 +127,42 @@ It uses `LittleFS.begin(false)`, so a mount failure does not trigger an automati
 
 ## Architecture
 
-See [`extras/docs/architecture.md`](extras/docs/architecture.md) for the request/tool/memory flow and [`extras/docs/validation.md`](extras/docs/validation.md) for release validation steps.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full system architecture — topology, file map, turn loop, self-model, tool catalog, hardware discovery pipeline, safety model, and positioning. [`extras/docs/architecture.md`](extras/docs/architecture.md) is the older serial-only flow, and [`extras/docs/validation.md`](extras/docs/validation.md) covers release validation.
+
+### Embodied agent loop
+
+The host runs a closed loop rather than a stateless chat:
+
+1. **Perceive:** `board_status`, `i2c_scan`, sensor reads when hardware is present, `camera_snapshot`, and `camera_detect` produce observations with source, timestamp, confidence, provenance, and freshness.
+2. **Identify:** I²C devices are named only when a documented ID register matches; address-only hits remain candidates and open uncertainty. The current bus is empty.
+3. **Act:** allowlisted GPIO/ADC/PWM, the onboard RGB, and memory operations go through the device API.
+4. **Verify:** read-back tools confirm electronic outcomes; the eye confirms physical ones (colour, pixels) that have no electronic read-back.
+5. **Learn:** every outcome is stored; failures produce lessons; the self-model keeps goals, uncertainty, and an event history across turns.
+
+The eye is the existing Vision Lab camera firmware and stays a separate board. It is not merged into the DevKit firmware because the camera pins collide with the body's I²C and LoRa wiring.
+
+## LAN host app and firmware workflows
+
+The browser app, host setup, approval workflow, supported tools, and OTA procedure are documented in [`host/README.md`](host/README.md). Laptop-local USB build/flash instructions are in [`../firmware-flash/README.md`](../firmware-flash/README.md). Keep `config.h`, `.env`, tokens, and passwords private; never paste them into issues or commit them.
+
+### Current boundaries
+
+- A single running host instance has one configured OTA target at a time; separate browser tabs share that setting. Multi-device management requires separately isolated host instances and is not yet packaged as a supported setup.
+- The host does not auto-detect physical board flash/PSRAM profiles. Verify the target and profile before approving an OTA.
+- A new or blank board must first be flashed over USB with Wi-Fi and OTA configured.
+- Hardware results are firmware-reported and may not independently verify external wiring or physical output. Sensor values have the limits described in the hardware safety notes below.
+- The eye is optional. When it is offline, camera tools report an error and the self-model marks `eye:s3cam` unavailable; the body tools keep working.
+- Camera frames stay on the LAN. A remote inference provider withholds images unless `PAROCLAW_LLM_ALLOW_IMAGES=1`.
 
 ## Versioning
 
-This library package is versioned independently from the earlier standalone sketch. The 0.2.1 release includes the empty-model-response recovery and the Arduino library API. See [CHANGELOG.md](CHANGELOG.md).
+This library package is versioned independently from the earlier standalone sketch. The 0.3.0 release adds the LAN host app, self-model and world state, experience memory, device discovery, camera perception, and the approval-gated firmware workflows. See [CHANGELOG.md](CHANGELOG.md).
+
+## Citation
+
+Every tagged GitHub release is archived by Zenodo, which mints a version DOI and a concept DOI that resolves to the latest release. Use the DOI shown on the GitHub release page or the Zenodo record for the exact version you used. Machine-readable metadata lives in [`CITATION.cff`](CITATION.cff) and [`.zenodo.json`](.zenodo.json).
+
+If you use ParoClaw in a project, publication, or demonstration, please cite the release and retain the copyright and license notices.
 
 ## License and attribution
 

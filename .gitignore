@@ -3,6 +3,17 @@ config.h
 secrets.h
 *.local.h
 .env
+host/.env
+host/data/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+
+# Python caches and test output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
 
 # Arduino / PlatformIO build output
 build/
