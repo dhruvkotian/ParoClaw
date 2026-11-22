@@ -1,5 +1,7 @@
 # ParoClaw
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24442025.svg)](https://doi.org/10.5281/zenodo.24442025)
+
 **ParoClaw** is a local-first AI agent system for ESP32-S3 boards. It combines firmware-side hardware tools with a LAN browser app that talks to a local Ollama model and the authenticated device API. The Arduino library and the standalone host-managed firmware are related project components; see the matching workflow docs before building or flashing.
 
 In the embodied setup the DevKit is the **body** (actuators, GPIO, radio), the ESP32-S3-CAM running Vision Lab firmware is the **eye**, and the LAN host is the **nervous system** (LLM, world model, detector, approvals).
@@ -160,7 +162,12 @@ This library package is versioned independently from the earlier standalone sket
 
 ## Citation
 
-Every tagged GitHub release is archived by Zenodo, which mints a version DOI and a concept DOI that resolves to the latest release. Use the DOI shown on the GitHub release page or the Zenodo record for the exact version you used. Machine-readable metadata lives in [`CITATION.cff`](CITATION.cff) and [`.zenodo.json`](.zenodo.json).
+Every tagged GitHub release is archived by Zenodo, which mints a version DOI and a concept DOI that resolves to the latest release.
+
+- **Concept DOI (all versions):** [10.5281/zenodo.24442025](https://doi.org/10.5281/zenodo.24442025)
+- **v0.3.0 DOI:** [10.5281/zenodo.24442026](https://doi.org/10.5281/zenodo.24442026)
+
+Use the version DOI for the exact release you used, or the concept DOI to cite the project in general. Machine-readable metadata lives in [`CITATION.cff`](CITATION.cff) and [`.zenodo.json`](.zenodo.json).
 
 If you use ParoClaw in a project, publication, or demonstration, please cite the release and retain the copyright and license notices.
 
