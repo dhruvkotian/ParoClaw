@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Added `src/ParoclawLocalBackend.h`, an optional adapter from ParoClaw to the
+  ESP32-S3 LLM Runtime. It uses only `llm::Backend`, is guarded by
+  `__has_include(<LlmBackend.h>)`, and provides a blocking `complete()` that
+  cancels and waits on a wait timeout so the stack sink is never left behind.
+  Prompt formatting, tool parsing and memory stay in ParoClaw. See
+  `docs/LOCAL-BACKEND.md`.
+
 ## 0.3.0 - 2026-11-22
 
 - Added the LAN host app in `host/`: browser UI, Ollama/OpenAI-compatible tool-calling loop, SQLite chat sessions, and authenticated device API client. Standard library only; no pip packages.
