@@ -23,7 +23,7 @@
 namespace {
 
 // ============================================================
-// Paroclaw v0.3.0 - ESP32-S3 local AI agent with persistent memory
+// Paroclaw v0.3.1 - ESP32-S3 local AI agent with persistent memory
 // Gemma 4 via Ollama tool calling, with:
 // - General conversation
 // - Onboard GPIO 48 NeoPixel color/brightness/blink/off/timed sequence
@@ -819,7 +819,7 @@ String executeTool(const String& name, JsonObjectConst args) {
   }
 
   if (name == "board_status") {
-    String result = "firmware=Paroclaw_v0.3.0, model=" + String(MODEL_NAME) +
+    String result = "firmware=Paroclaw_v0.3.1, model=" + String(MODEL_NAME) +
       ", ESP_chip=" + String(ESP.getChipModel()) +
       ", revision=" + String(ESP.getChipRevision()) +
       ", CPU_MHz=" + String(ESP.getCpuFreqMHz()) +
@@ -1262,7 +1262,7 @@ bool initializeParoclawAgent() {
   rgb.show();
 
   bootId = String((uint32_t)esp_random(), HEX);
-  Serial.println("\nParoclaw v0.3.0 - ESP32-S3 local AI agent with persistent memory");
+  Serial.println("\nParoclaw v0.3.1 - ESP32-S3 local AI agent with persistent memory");
   Serial.println("Local AI chat + verified hardware tools + persistent memory");
 
   // Do not auto-format on boot: an unexpected mount failure must not erase logs.
@@ -1270,7 +1270,7 @@ bool initializeParoclawAgent() {
   if (memoryFsReady) {
     Serial.println("[MEMORY] LittleFS mounted.");
     Serial.println("[MEMORY] " + memoryStatsText());
-    logEvent("system", "Paroclaw v0.3.0 boot. boot_id=" + bootId);
+    logEvent("system", "Paroclaw v0.3.1 boot. boot_id=" + bootId);
   } else {
     Serial.println("[MEMORY] LittleFS not mounted. If this is first use, select a partition scheme with a SPIFFS/LittleFS data partition, then enter /formatfs CONFIRM once.");
   }
@@ -1414,5 +1414,5 @@ bool Paroclaw::isWiFiConnected() const {
 }
 
 const char* Paroclaw::version() {
-  return "0.3.0";
+  return "0.3.1";
 }

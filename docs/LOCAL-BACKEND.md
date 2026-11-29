@@ -1,6 +1,6 @@
 # Local inference backend
 
-Status: optional adapter, v0.6.0 of the ESP32-S3 LLM Runtime.
+Status: optional adapter, v0.6.1 or later of the ESP32-S3 LLM Runtime.
 
 ParoClaw normally sends chat turns to Ollama or an OpenAI-compatible endpoint.
 This adapter adds a third path: the ESP32-S3 runs the model itself through the
@@ -18,8 +18,9 @@ runtime library still compiles; `PAROCLAW_HAS_LOCAL_LLM` is simply undefined.
 
 ## Install the runtime
 
-Install `ESP32-S3 LLM Runtime` from Arduino Library Manager, or place a clone
-in the Arduino libraries folder. The runtime supplies `LlmBackend.h` and the
+Install `ESP32-S3 LLM Runtime` v0.6.1 or later from Arduino Library Manager, or
+place a clone in the Arduino libraries folder. Do not use v0.6.0: it can accept a
+serving request and never finish it. The runtime supplies `LlmBackend.h` and the
 local worker, `LlmService`.
 
 ParoClaw does not declare the runtime in `library.properties`: the adapter is

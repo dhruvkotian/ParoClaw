@@ -6,7 +6,7 @@
 
 In the embodied setup the DevKit is the **body** (actuators, GPIO, radio), the ESP32-S3-CAM running Vision Lab firmware is the **eye**, and the LAN host is the **nervous system** (LLM, world model, detector, approvals).
 
-> **Development release:** 0.3.0. Tested by the project maintainer on an ESP32-S3 with Arduino-ESP32 core 3.x and Ollama/Gemma 4. The Arduino library example compiles with Arduino CLI for `esp32:esp32:esp32s3` (core 3.3.12); still compile and test against your exact board and partition scheme before deploying to hardware.
+> **Development release:** 0.3.1. Tested by the project maintainer on an ESP32-S3 with Arduino-ESP32 core 3.x and Ollama/Gemma 4. The Arduino library example compiles with Arduino CLI for `esp32:esp32:esp32s3` (core 3.3.12); still compile and test against your exact board and partition scheme before deploying to hardware.
 
 ## What it does
 

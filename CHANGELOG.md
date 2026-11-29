@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 - 2026-11-29
 
 - Added `src/ParoclawLocalBackend.h`, an optional adapter from ParoClaw to the
   ESP32-S3 LLM Runtime. It uses only `llm::Backend`, is guarded by
@@ -8,6 +8,9 @@
   cancels and waits on a wait timeout so the stack sink is never left behind.
   Prompt formatting, tool parsing and memory stay in ParoClaw. See
   `docs/LOCAL-BACKEND.md`.
+- The adapter requires ESP32-S3 LLM Runtime v0.6.1 or later. v0.6.0 can accept
+  a serving request and never finish it; the v0.6.1 release fixes that worker
+  hang and the queue depth accounting.
 
 ## 0.3.0 - 2026-11-22
 
