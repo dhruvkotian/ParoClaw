@@ -94,6 +94,10 @@ void loop() {
 
 `begin()` starts Serial at 115200. It returns `true` when Wi-Fi connects. Continue calling `agent.loop()` even if Wi-Fi is unavailable; local serial memory commands remain available.
 
+## Optional local inference backend
+
+With the ESP32-S3 LLM Runtime installed, `src/ParoclawLocalBackend.h` adapts an `llm::Backend` into a blocking completion call. It is optional: the include is guarded, so ParoClaw builds without the runtime. The adapter uses only the runtime's backend contract and keeps prompt formatting, tool parsing and memory in ParoClaw. See [`docs/LOCAL-BACKEND.md`](docs/LOCAL-BACKEND.md) for wiring, ownership and the current limits.
+
 ## Supported serial commands
 
 - `/help`
